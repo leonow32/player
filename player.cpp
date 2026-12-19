@@ -5,17 +5,15 @@
 #if ESP_PLATFORM
 	#include "esp_timer.h"
 	#include "driver/ledc.h"
-	#include "player_config.h"
+	// #include "player_config.h"
 #elif PICO_RP2040 || PICO_RP2350
-	
+
 #elif WIN32 || WIN64
 	#include <chrono>
 	#include <thread>
 	#include <windows.h>
 #elif __linux__
-	
-#else
-	#error "Platform not supported"
+
 #endif
 
 namespace player {
@@ -32,69 +30,47 @@ static const uint16_t * melody_ptr			= nullptr;
 
 #if ESP_PLATFORM
 	static esp_timer_handle_t 	timer_handle	= nullptr;
-#elif PICO_RP2040 || PICO_RP2350
-	
-#elif WIN32 || WIN64
-	
-#elif __linux__
-	
-#else
-	#error "Platform not supported"
-#endif
 
-// ========================================
-// Melodies
-// ========================================
-// First number - note duration in ms
-// Second number - note frequency in Hz
+	static void note_finished_cb(void * arg) {
+		if(note_ptr) {
+			if(pause == false) {
+				uint16_t duration  = *note_ptr++;
+				uint16_t frequency = *note_ptr++;
+				
+				if(duration) {
+					note_play(duration, frequency, loop);
+					pause = true;
+				}
+				else {
+					// LOGI("Melody end");
+					ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
+					ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
+					note_ptr = nullptr;
+					pause = false;
 
+					if(loop) {
+						ESP_ERROR_CHECK(esp_timer_start_once(timer_handle, 5*1000*1000));
+						note_ptr = melody_ptr;
+					}
+				}
+			}
+			else {
+				// LOGI("Pause");
+				pause = false;
+				note_play(10, 0, loop);
+			}
+		}
 
+		else {
+			// LOGI("Stop");
+			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
+			ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
+		}
+	}
 
-// ========================================
-// Functions
-// ========================================
+	void init(void) {
+		LOGI("%s", __func__);
 
-static void timer_cb(void * arg) {
-	// if(note_ptr) {
-	// 	if(pause == false) {
-	// 		uint16_t duration  = *note_ptr++;
-	// 		uint16_t frequency = *note_ptr++;
-			
-	// 		if(duration) {
-	// 			note_play(duration, frequency, loop);
-	// 			pause = true;
-	// 		}
-	// 		else {
-	// 			// LOGI("Melody end");
-	// 			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
-	// 			ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
-	// 			note_ptr = nullptr;
-	// 			pause = false;
-
-	// 			if(loop) {
-	// 				ESP_ERROR_CHECK(esp_timer_start_once(timer_handle, 5*1000*1000));
-	// 				note_ptr = melody_ptr;
-	// 			}
-	// 		}
-	// 	}
-	// 	else {
-	// 		// LOGI("Pause");
-	// 		pause = false;
-	// 		note_play(10, 0, loop);
-	// 	}
-	// }
-
-	// else {
-	// 	// LOGI("Stop");
-	// 	ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
-	// 	ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
-	// }
-}
-
-void init(void) {
-	LOGI("init");
-
-	#if ESP_PLATFORM
 		// Prepare and then apply the LEDC PWM timer configuration
 		ledc_timer_config_t ledc_timer = {
 			.speed_mode				= LEDC_LOW_SPEED_MODE,
@@ -125,7 +101,7 @@ void init(void) {
 		ESP_ERROR_CHECK(ledc_channel_config(&ledc_channel));
 
 		const esp_timer_create_args_t timer_config = {
-			.callback 				= &timer_cb,
+			.callback 				= &note_finished_cb,
 			.arg 					= nullptr,
 			.dispatch_method 		= ESP_TIMER_TASK,
 			.name 					= "melody_timer",
@@ -137,23 +113,13 @@ void init(void) {
 		if(esp_timer_is_active(timer_handle)) {
 			esp_timer_stop(timer_handle);
 		}
-	#elif PICO_RP2040 || PICO_RP2350
-		
-	#elif WIN32 || WIN64
+	}
 
-	#elif __linux__
-		
-	#else
-		#error "Platform not supported"
-	#endif
-}
+	void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
+		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
 
-void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
-	LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
+		loop = loop_request;
 
-	loop = loop_request;
-
-	#if ESP_PLATFORM
 		if(frequency) {
 			ESP_ERROR_CHECK(ledc_set_freq(LEDC_LOW_SPEED_MODE, PLAYER_TIMER, frequency));
 			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 8192L * volume / 256));
@@ -169,9 +135,49 @@ void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
 		}
 
 		ESP_ERROR_CHECK(esp_timer_start_once(timer_handle, duration * 1000));
-	#elif PICO_RP2040 || PICO_RP2350
+	}
+
+	void melody_play(const uint16_t * ptr, bool loop_request) {
+		if(ptr) {
+			loop				= loop_request;
+			melody_ptr			= ptr;
+			uint16_t duration 	= *ptr++;
+			uint16_t frequency	= *ptr++;
+			note_ptr			= ptr;
+			pause				= 0;
+			note_play(duration, frequency, loop_request);
+		}
+		else {
+			melody_stop();
+		}
+	}
+
+	void melody_stop(void) {
+		if(esp_timer_is_active(timer_handle)) {
+			esp_timer_stop(timer_handle);
+		}
+		ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
+		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
 		
-	#elif WIN32 || WIN64
+		loop		= false;
+		pause		= false;
+		note_ptr	= nullptr;
+		melody_ptr	= nullptr;
+	}
+
+#elif PICO_RP2040 || PICO_RP2350
+	
+#elif WIN32 || WIN64
+
+	void init(void) {
+		LOGI("%s", __func__);
+	}
+
+	void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
+		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
+
+		loop = loop_request;
+
 		if(duration == 0) {
 			return;
 		}
@@ -184,50 +190,35 @@ void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
 				Beep(frequency, duration);
 			}
 		}).detach();
-	#elif __linux__
-		
-	#else
-		#error "Platform not supported"
-	#endif
-}
-
-void melody_play(const uint16_t * ptr, bool loop_request) {
-	if(ptr) {
-		loop				= loop_request;
-		melody_ptr			= ptr;
-		uint16_t duration 	= *ptr++;
-		uint16_t frequency	= *ptr++;
-		note_ptr			= ptr;
-		pause				= 0;
-		note_play(duration, frequency, loop_request);
 	}
-	else {
-		melody_stop();
-	}
-}
 
-void melody_stop(void) {
-	#if ESP_PLATFORM
-		if(esp_timer_is_active(timer_handle)) {
-			esp_timer_stop(timer_handle);
+	void melody_play(const uint16_t * ptr, bool loop_request) {
+		if(ptr) {
+			loop				= loop_request;
+			melody_ptr			= ptr;
+			uint16_t duration 	= *ptr++;
+			uint16_t frequency	= *ptr++;
+			note_ptr			= ptr;
+			pause				= 0;
+			note_play(duration, frequency, loop_request);
 		}
-		ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
-		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
-	#elif PICO_RP2040 || PICO_RP2350
-		
-	#elif WIN32 || WIN64
+		else {
+			melody_stop();
+		}
+	}
 
-	#elif __linux__
-		
-	#else
-		#error "Platform not supported"
-	#endif
+	void melody_stop(void) {
+		loop		= false;
+		pause		= false;
+		note_ptr	= nullptr;
+		melody_ptr	= nullptr;
+	}
+
+#elif __linux__
 	
-	loop		= false;
-	pause		= false;
-	note_ptr	= nullptr;
-	melody_ptr	= nullptr;
-}
+#else
+	#error "Platform not supported"
+#endif
 
 void volume_set(uint8_t value) {
 	volume = value;
