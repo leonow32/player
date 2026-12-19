@@ -1,8 +1,8 @@
-#if COMPONENT_SPEAKER
-#ifndef SPEAKER_H_
-#define SPEAKER_H_
+#if COMPONENT_PLAYER
+#ifndef PLAYER_H_
+#define PLAYER_H_
 
-#include "_config/speaker_config.h"
+#include "_config/player_config.h"
 #include "uCosmos/uCosmos.h"
 
 #if ESP_PLATFORM
@@ -17,7 +17,7 @@
 	#error "Platform not supported"
 #endif
 
-namespace speaker {
+namespace player {
 	
 	// Melodies
 	// extern const uint16_t melody_test[];
@@ -37,5 +37,5 @@ namespace speaker {
 	void volume_set(uint8_t value);
 }
 
-#endif /* SPEAKER_H_ */
+#endif /* PLAYER_H_ */
 #endif

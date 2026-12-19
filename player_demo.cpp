@@ -1,10 +1,10 @@
 #include "../_config/_config.h"
-#if COMPONENT_SPEAKER
-#include "speaker.h"
-#include "speaker_demo.h"
-#if SPEAKER_USE_DEMO_COMMANDS
+#if COMPONENT_PLAYER
+#include "player.h"
+#include "player_demo.h"
+#if PLAYER_USE_DEMO_COMMANDS
 
-namespace speaker {
+namespace player {
 	
 void note_play_cmd(int argc, char * argv[]) {
 	if(argc == 1) {
