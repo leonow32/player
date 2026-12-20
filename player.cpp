@@ -17,7 +17,12 @@
 	#include <vector>
 	#include <algorithm>
 #elif __linux__
-
+	#include <chrono>
+	#include <thread>
+	#include <cmath>
+	#include <cstdio>
+	#include <vector>
+	#include <algorithm>
 #endif
 
 namespace player {
@@ -679,6 +684,24 @@ const uint16_t phantom_of_the_opera[] = {
 	}
 
 #elif __linux__
+	static void write_u16(FILE * file, uint16_t value) {
+		const uint8_t bytes[] = {
+			static_cast<uint8_t>(value & 0xff),
+			static_cast<uint8_t>((value >> 8) & 0xff),
+		};
+		std::fwrite(bytes, 1, sizeof(bytes), file);
+	}
+
+	static void write_u32(FILE * file, uint32_t value) {
+		const uint8_t bytes[] = {
+			static_cast<uint8_t>(value & 0xff),
+			static_cast<uint8_t>((value >> 8) & 0xff),
+			static_cast<uint8_t>((value >> 16) & 0xff),
+			static_cast<uint8_t>((value >> 24) & 0xff),
+		};
+		std::fwrite(bytes, 1, sizeof(bytes), file);
+	}
+
 	static void note_finished_cb(void) {
 		LOGI("%s", __func__);
 
@@ -697,8 +720,12 @@ const uint16_t phantom_of_the_opera[] = {
 
 					if(loop && melody_ptr) {
 						const uint16_t * melody = melody_ptr;
-						
-						// TODO
+						std::thread([melody]() {
+							std::this_thread::sleep_for(std::chrono::seconds(5));
+							if(loop && melody_ptr == melody) {
+								melody_play(melody, true);
+							}
+						}).detach();
 					}
 				}
 			}
@@ -711,15 +738,70 @@ const uint16_t phantom_of_the_opera[] = {
 
 	void init(void) {
 		LOGI("%s", __func__);
-
-		// TODO (if needed, initialize audio output for Linux platform)
+		FILE * pipe = popen("command -v aplay >/dev/null 2>&1", "r");
+		if(pipe == nullptr || pclose(pipe) != 0) {
+			LOGE("aplay is not available in PATH");
+		}
 	}
 
 	void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
 		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
 		loop = loop_request;
 
-		// TODO
+		const uint8_t note_volume = volume;
+
+		std::thread([duration, frequency, note_volume]() {
+			if(frequency < 37 || frequency > 32767 || note_volume == 0) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(duration));
+			}
+			else {
+				constexpr uint32_t sample_rate = 22050;
+				const size_t sample_count = static_cast<size_t>(static_cast<uint64_t>(duration) * sample_rate / 1000);
+				const uint32_t data_size = static_cast<uint32_t>(sample_count * sizeof(int16_t));
+
+				FILE * pipe = popen("aplay -q -t wav -", "w");
+				if(pipe) {
+					std::fwrite("RIFF", 1, 4, pipe);
+					write_u32(pipe, 36 + data_size);
+					std::fwrite("WAVE", 1, 4, pipe);
+					std::fwrite("fmt ", 1, 4, pipe);
+					write_u32(pipe, 16);
+					write_u16(pipe, 1);
+					write_u16(pipe, 1);
+					write_u32(pipe, sample_rate);
+					write_u32(pipe, sample_rate * sizeof(int16_t));
+					write_u16(pipe, sizeof(int16_t));
+					write_u16(pipe, 16);
+					std::fwrite("data", 1, 4, pipe);
+					write_u32(pipe, data_size);
+
+				const double amplitude = 12000.0 * static_cast<double>(note_volume) / 255.0;
+				constexpr double pi = 3.14159265358979323846;
+				const size_t fade_samples = std::min(sample_count, static_cast<size_t>(sample_rate * 5 / 1000));
+
+				for(size_t i = 0; i < sample_count; ++i) {
+					const double t = static_cast<double>(i) / sample_rate;
+					double envelope = 1.0;
+					if(fade_samples > 0) {
+						const size_t remaining = sample_count - i;
+						const double fade_in = std::min(1.0, static_cast<double>(i + 1) / fade_samples);
+						const double fade_out = std::min(1.0, static_cast<double>(remaining) / fade_samples);
+						envelope = std::min(fade_in, fade_out);
+					}
+
+					const double value = std::sin(2.0 * pi * frequency * t) * amplitude * envelope;
+					int32_t sample = static_cast<int32_t>(value);
+					sample = std::max<int32_t>(-32768, std::min<int32_t>(32767, sample));
+					write_u16(pipe, static_cast<uint16_t>(static_cast<int16_t>(sample)));
+				}
+				pclose(pipe);
+				}
+				else {
+					std::this_thread::sleep_for(std::chrono::milliseconds(duration));
+				}
+			}
+			note_finished_cb();
+		}).detach();
 	}
 
 	void melody_play(const uint16_t * ptr, bool loop_request) {
