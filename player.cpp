@@ -15,7 +15,6 @@
 	#include <mmsystem.h>
 	#include <cmath>
 	#include <vector>
-	#include <atomic>
 	#include <algorithm>
 #elif __linux__
 
@@ -29,11 +28,7 @@ namespace player {
 	
 static bool loop							= false;
 static bool pause							= false;
-#if WIN32 || WIN64
-static std::atomic<uint8_t> volume		{PLAYER_DEFAULT_VOLUME};
-#else
 static uint8_t volume						= PLAYER_DEFAULT_VOLUME;
-#endif
 static const uint16_t * note_ptr			= nullptr;
 static const uint16_t * melody_ptr			= nullptr;
 
@@ -419,7 +414,7 @@ const uint16_t phantom_of_the_opera[] = {
 #if ESP_PLATFORM
 	static esp_timer_handle_t 	timer_handle	= nullptr;
 
-	static void note_finished_cb(void * arg) {
+	static void timer_cb(void * arg) {
 		if(note_ptr) {
 			if(pause == false) {
 				uint16_t duration  = *note_ptr++;
@@ -430,9 +425,8 @@ const uint16_t phantom_of_the_opera[] = {
 					pause = true;
 				}
 				else {
-					// LOGI("Melody end");
-					ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
-					ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
+					ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 0));
+					ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL));
 					note_ptr = nullptr;
 					pause = false;
 
@@ -443,27 +437,25 @@ const uint16_t phantom_of_the_opera[] = {
 				}
 			}
 			else {
-				// LOGI("Pause");
 				pause = false;
 				note_play(10, 0, loop);
 			}
 		}
 
 		else {
-			// LOGI("Stop");
-			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
-			ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
+			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 0));
+			ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL));
 		}
 	}
 
 	void init(void) {
-		LOGI("%s", __func__);
-
+		LOGI("init");
+		
 		// Prepare and then apply the LEDC PWM timer configuration
 		ledc_timer_config_t ledc_timer = {
 			.speed_mode				= LEDC_LOW_SPEED_MODE,
 			.duty_resolution		= LEDC_TIMER_14_BIT,
-			.timer_num				= PLAYER_TIMER,
+			.timer_num				= SPEAKER_TIMER,
 			.freq_hz				= 1000,
 			.clk_cfg				= LEDC_AUTO_CLK,
 			.deconfigure			= false,
@@ -472,11 +464,11 @@ const uint16_t phantom_of_the_opera[] = {
 
 		// Prepare and then apply the LEDC PWM channel configuration
 		ledc_channel_config_t ledc_channel = {
-			.gpio_num				= PLAYER_GPIO,
+			.gpio_num				= SPEAKER_GPIO,
 			.speed_mode				= LEDC_LOW_SPEED_MODE,
-			.channel				= PLAYER_CHANNEL,
+			.channel				= SPEAKER_CHANNEL,
 			.intr_type				= LEDC_INTR_DISABLE,
-			.timer_sel				= PLAYER_TIMER,
+			.timer_sel				= SPEAKER_TIMER,
 			.duty					= 0,
 			.hpoint					= 0,
 			.sleep_mode				= LEDC_SLEEP_MODE_NO_ALIVE_NO_PD,
@@ -489,7 +481,7 @@ const uint16_t phantom_of_the_opera[] = {
 		ESP_ERROR_CHECK(ledc_channel_config(&ledc_channel));
 
 		const esp_timer_create_args_t timer_config = {
-			.callback 				= &note_finished_cb,
+			.callback 				= &timer_cb,
 			.arg 					= nullptr,
 			.dispatch_method 		= ESP_TIMER_TASK,
 			.name 					= "melody_timer",
@@ -504,19 +496,17 @@ const uint16_t phantom_of_the_opera[] = {
 	}
 
 	void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
-		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
-
 		loop = loop_request;
-
+		
 		if(frequency) {
-			ESP_ERROR_CHECK(ledc_set_freq(LEDC_LOW_SPEED_MODE, PLAYER_TIMER, frequency));
-			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 8192L * volume / 256));
+			ESP_ERROR_CHECK(ledc_set_freq(LEDC_LOW_SPEED_MODE, SPEAKER_TIMER, frequency));
+			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 8192L * volume / 256));
 		}
 		else {
-			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
+			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 0));
 		}
 
-		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
+		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL));
 		
 		if(esp_timer_is_active(timer_handle)) {
 			esp_timer_stop(timer_handle);
@@ -544,19 +534,21 @@ const uint16_t phantom_of_the_opera[] = {
 		if(esp_timer_is_active(timer_handle)) {
 			esp_timer_stop(timer_handle);
 		}
-		ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
-		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
-		
+		ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 0));
+		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL));
 		loop		= false;
 		pause		= false;
 		note_ptr	= nullptr;
 		melody_ptr	= nullptr;
 	}
 
+	void volume_set(uint8_t value) {
+		volume = value;
+	}
+
 #elif PICO_RP2040 || PICO_RP2350
 	
 #elif WIN32 || WIN64
-
 	static void note_finished_cb(void) {
 		LOGI("%s", __func__);
 
@@ -599,24 +591,15 @@ const uint16_t phantom_of_the_opera[] = {
 		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
 
 		loop = loop_request;
-
-		#if WIN32 || WIN64
-		const uint8_t note_volume = volume.load();
-		#else
 		const uint8_t note_volume = volume;
-		#endif
+
 		std::thread([duration, frequency, note_volume]() {
-			if(frequency == 0 || frequency < 37 || frequency > 32767) {
-				std::this_thread::sleep_for(std::chrono::milliseconds(duration));
-			}
-			else if(note_volume == 0) {
+			if(frequency < 37 || frequency > 32767 || note_volume == 0) {
 				std::this_thread::sleep_for(std::chrono::milliseconds(duration));
 			}
 			else {
 				constexpr DWORD sample_rate = 22050;
-				const size_t sample_count = static_cast<size_t>(
-					static_cast<uint64_t>(duration) * sample_rate / 1000
-				);
+				const size_t sample_count = static_cast<size_t>(static_cast<uint64_t>(duration) * sample_rate / 1000);
 
 				std::vector<int16_t> samples(sample_count);
 				const double amplitude = 12000.0 * static_cast<double>(note_volume) / 255.0;
@@ -632,9 +615,7 @@ const uint16_t phantom_of_the_opera[] = {
 						const double fade_out = std::min(1.0, static_cast<double>(remaining) / fade_samples);
 						envelope = std::min(fade_in, fade_out);
 					}
-					samples[i] = static_cast<int16_t>(
-						std::sin(2.0 * pi * frequency * t) * amplitude * envelope
-					);
+					samples[i] = static_cast<int16_t>(std::sin(2.0 * pi * frequency * t) * amplitude * envelope);
 				}
 
 				WAVEFORMATEX format = {};
@@ -647,24 +628,15 @@ const uint16_t phantom_of_the_opera[] = {
 				format.cbSize = 0;
 
 				HWAVEOUT wave_out = nullptr;
-				if(waveOutOpen(
-					&wave_out,
-					WAVE_MAPPER,
-					&format,
-					0,
-					0,
-					CALLBACK_NULL
-				) == MMSYSERR_NOERROR) {
+				if(waveOutOpen(&wave_out, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) == MMSYSERR_NOERROR) {
 					WAVEHDR header = {};
 					header.lpData = reinterpret_cast<LPSTR>(samples.data());
 					header.dwBufferLength = static_cast<DWORD>(samples.size() * sizeof(int16_t));
 
 					if(waveOutPrepareHeader(wave_out, &header, sizeof(header)) == MMSYSERR_NOERROR) {
 						if(waveOutWrite(wave_out, &header, sizeof(header)) == MMSYSERR_NOERROR) {
-							const auto deadline = std::chrono::steady_clock::now()
-								+ std::chrono::milliseconds(static_cast<int64_t>(duration) + 2000);
-							while((header.dwFlags & WHDR_DONE) == 0
-								&& std::chrono::steady_clock::now() < deadline) {
+							const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<int64_t>(duration) + 2000);
+							while((header.dwFlags & WHDR_DONE) == 0 && std::chrono::steady_clock::now() < deadline) {
 								std::this_thread::sleep_for(std::chrono::milliseconds(5));
 							}
 							if((header.dwFlags & WHDR_DONE) == 0) {
@@ -702,19 +674,82 @@ const uint16_t phantom_of_the_opera[] = {
 		melody_ptr	= nullptr;
 	}
 
+	void volume_set(uint8_t value) {
+		volume = value;
+	}
+
 #elif __linux__
-	
+	static void note_finished_cb(void) {
+		LOGI("%s", __func__);
+
+		if(note_ptr) {
+			if(pause == false) {
+				uint16_t duration  = *note_ptr++;
+				uint16_t frequency = *note_ptr++;
+
+				if(duration) {
+					note_play(duration, frequency, loop);
+					pause = true;
+				}
+				else {
+					note_ptr = nullptr;
+					pause = false;
+
+					if(loop && melody_ptr) {
+						const uint16_t * melody = melody_ptr;
+						
+						// TODO
+					}
+				}
+			}
+			else {
+				pause = false;
+				note_play(10, 0, loop);
+			}
+		}
+	}
+
+	void init(void) {
+		LOGI("%s", __func__);
+
+		// TODO (if needed, initialize audio output for Linux platform)
+	}
+
+	void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
+		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
+		loop = loop_request;
+
+		// TODO
+	}
+
+	void melody_play(const uint16_t * ptr, bool loop_request) {
+		if(ptr) {
+			loop				= loop_request;
+			melody_ptr			= ptr;
+			uint16_t duration 	= *ptr++;
+			uint16_t frequency	= *ptr++;
+			note_ptr			= ptr;
+			pause				= 0;
+			note_play(duration, frequency, loop_request);
+		}
+		else {
+			melody_stop();
+		}
+	}
+
+	void melody_stop(void) {
+		loop		= false;
+		pause		= false;
+		note_ptr	= nullptr;
+		melody_ptr	= nullptr;
+	}
+
+	void volume_set(uint8_t value) {
+		volume = value;
+	}
 #else
 	#error "Platform not supported"
 #endif
-
-void volume_set(uint8_t value) {
-	#if WIN32 || WIN64
-	volume.store(value);
-	#else
-	volume = value;
-	#endif
-}
 
 }
 

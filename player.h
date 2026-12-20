@@ -5,18 +5,6 @@
 #include "_config/player_config.h"
 #include "uCosmos/uCosmos.h"
 
-#if ESP_PLATFORM
-	
-#elif PICO_RP2040 || PICO_RP2350
-	
-#elif WIN32 || WIN64
-	
-#elif __linux__
-	
-#else
-	#error "Platform not supported"
-#endif
-
 namespace player {
 	
 	// Melodies
