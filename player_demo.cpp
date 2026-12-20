@@ -2,6 +2,7 @@
 #if COMPONENT_PLAYER
 #include "player.h"
 #include "player_demo.h"
+#include "uCosmos/uCosmos.h"
 #if PLAYER_USE_DEMO_COMMANDS
 
 namespace player {
@@ -20,24 +21,24 @@ void note_play_cmd(int argc, char * argv[]) {
 }
 
 void melody_play_cmd(int argc, char * argv[]) {
-	// uint8_t id;
-	// if(parse_uint(argv[1], &id)) return;
+	uint8_t id;
+	if(parse_uint(argv[1], &id)) return;
 
-	// uint8_t loop = 0;
-	// if(argc == 3) {
-	// 	if(parse_uint(argv[2], &loop)) return;
-	// }
+	uint8_t loop = 0;
+	if(argc == 3) {
+		if(parse_uint(argv[2], &loop)) return;
+	}
 	
-	// switch(id) {
-	// 	case 0:		melody_play(melody_test, loop);				break;
-	// 	case 1:		melody_play(axel_f, loop);					break;
-	// 	case 2:		melody_play(imperial_match, loop);			break;
-	// 	case 3:		melody_play(star_wars, loop);				break;
-	// 	case 4:		melody_play(harry_potter, loop);			break;
-	// 	case 5:		melody_play(pink_panther, loop);			break;
-	// 	case 6:		melody_play(final_countdown, loop);			break;
-	// 	case 7:		melody_play(phantom_of_the_opera, loop);	break;
-	// }
+	switch(id) {
+		case 0:		melody_play(melody_test, loop);				break;
+		case 1:		melody_play(axel_f, loop);					break;
+		case 2:		melody_play(imperial_match, loop);			break;
+		case 3:		melody_play(star_wars, loop);				break;
+		case 4:		melody_play(harry_potter, loop);			break;
+		case 5:		melody_play(pink_panther, loop);			break;
+		case 6:		melody_play(final_countdown, loop);			break;
+		case 7:		melody_play(phantom_of_the_opera, loop);	break;
+	}
 }
 
 void volume_set_cmd(int argc, char * argv[]) {
