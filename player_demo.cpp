@@ -1,32 +1,33 @@
-#include "../_config/_config.h"
+#include "_config/_config.h"
 #if COMPONENT_PLAYER
 #include "player.h"
-#include "player_demo.h"
+#include "_config/player_melodies.h"
 #include "uCosmos/uCosmos.h"
 #if PLAYER_USE_DEMO_COMMANDS
 
 namespace player {
 	
 void note_play_cmd(int argc, char * argv[]) {
-	if(argc == 1) {
-		printf("duration_ms frequency_hz\n");
-		return;
-	}
+	CMD_HELP("duration_ms:dec frequency_hz:dec");
 
 	uint16_t duration;
-	if(parse_uint(argv[1], &duration)) return;
+	if(parse_dec(argv[1], &duration)) return;
+
 	uint16_t frequency;
-	if(parse_uint(argv[2], &frequency)) return;
+	if(parse_dec(argv[2], &frequency)) return;
+
 	note_play(duration, frequency);
 }
 
 void melody_play_cmd(int argc, char * argv[]) {
+	CMD_HELP("id:dec loop:dec");
+
 	uint8_t id;
-	if(parse_uint(argv[1], &id)) return;
+	if(parse_dec(argv[1], &id)) return;
 
 	uint8_t loop = 0;
 	if(argc == 3) {
-		if(parse_uint(argv[2], &loop)) return;
+		if(parse_dec(argv[2], &loop)) return;
 	}
 	
 	switch(id) {
@@ -42,8 +43,10 @@ void melody_play_cmd(int argc, char * argv[]) {
 }
 
 void volume_set_cmd(int argc, char * argv[]) {
+	CMD_HELP("volume:dec");
+
 	uint8_t volume;
-	if(parse_uint(argv[1], &volume)) return;
+	if(parse_dec(argv[1], &volume)) return;
 	volume_set(volume);
 }
 
