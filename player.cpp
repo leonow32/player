@@ -7,7 +7,10 @@
 	#include "esp_timer.h"
 	#include "driver/ledc.h"
 #elif PICO_RP2040 || PICO_RP2350
-	// TODO
+	#include "pico/time.h"
+	#include "hardware/clocks.h"
+	#include "hardware/gpio.h"
+	#include "hardware/pwm.h"
 #elif WIN32 || WIN64
 	#include <chrono>
 	#include <thread>
@@ -169,49 +172,142 @@ static const uint16_t * melody_ptr			= nullptr;
 	}
 
 #elif PICO_RP2040 || PICO_RP2350
-	static void note_finished_cb(void) {
-		LOGI("%s", __func__);
+	// Note duration is timed by a hardware alarm from the pico SDK default alarm pool.
+	// Its callback runs in the timer IRQ, so it preempts any uCosmos task and a long-running
+	// task cannot extend the note. No logging in IRQ context (stdio uses a mutex).
 
+	static constexpr uint32_t LOOP_DELAY_MS		= 5000;
+	static constexpr uint32_t GAP_DURATION_MS	= 10;
+
+	static uint					pwm_slice		= 0;
+	static volatile alarm_id_t	alarm_id		= 0;
+
+	// Set PWM output for the given frequency. Duty cycle is proportional to volume:
+	// volume 255 -> 50%, volume 0 -> 0%. Frequency 0 means silence.
+	static void note_output(uint16_t frequency) {
+		const uint8_t note_volume = volume;
+
+		if(frequency == 0 || note_volume == 0) {
+			pwm_set_gpio_level(PLAYER_GPIO, 0);
+			return;
+		}
+
+		// f = clk_sys / (div * (top + 1)), div in 1/16 steps (8.4 fixed point, 1.0 ... 255.9375)
+		// Choose the smallest divider that lets top fit in 16 bits, to get the best duty resolution
+		const uint64_t clk_sys16 = uint64_t(clock_get_hz(clk_sys)) * 16;
+		uint64_t div16 = (clk_sys16 + uint64_t(frequency) * 65536 - 1) / (uint64_t(frequency) * 65536);
+		if(div16 < 16)   div16 = 16;
+		if(div16 > 4095) div16 = 4095;
+
+		uint64_t period = clk_sys16 / (div16 * frequency);							// top + 1
+		if(period > 65536) period = 65536;
+		if(period < 2)     period = 2;
+
+		const uint16_t level = uint16_t(period * note_volume / 510);				// 255 -> period / 2
+
+		pwm_set_clkdiv(pwm_slice, float(div16) / 16.0f);							// Exactly representable
+		pwm_set_wrap(pwm_slice, uint16_t(period - 1));
+		pwm_set_gpio_level(PLAYER_GPIO, level);
+	}
+
+	// Called from IRQ when the current note ends. Returns duration of the next step in ms,
+	// or 0 when playback is finished.
+	static uint32_t note_finished_cb(void) {
 		if(note_ptr) {
 			if(pause == false) {
 				uint16_t duration  = *note_ptr++;
 				uint16_t frequency = *note_ptr++;
 
 				if(duration) {
-					note_play(duration, frequency, loop);
+					note_output(frequency);
 					pause = true;
+					return duration;
 				}
 				else {
+					note_output(0);
 					note_ptr = nullptr;
 					pause = false;
 
 					if(loop && melody_ptr) {
-						const uint16_t * melody = melody_ptr;
-						// TODO
+						note_ptr = melody_ptr;											// Restart melody after a delay
+						return LOOP_DELAY_MS;
 					}
+					return 0;
 				}
 			}
 			else {
 				pause = false;
-				note_play(10, 0, loop);
+				note_output(0);
+				return GAP_DURATION_MS;
 			}
+		}
+
+		note_output(0);
+		return 0;
+	}
+
+	static int64_t alarm_cb(alarm_id_t id, void * user_data) {
+		(void)id;
+		(void)user_data;
+
+		const uint32_t next_ms = note_finished_cb();
+		if(next_ms == 0) {
+			alarm_id = 0;
+			return 0;																// Do not reschedule
+		}
+
+		return int64_t(next_ms) * 1000;												// Reschedule the same alarm (>0: from now)
+	}
+
+	static void alarm_stop(void) {
+		if(alarm_id > 0) {
+			cancel_alarm(alarm_id);
+			alarm_id = 0;
+		}
+	}
+
+	static void alarm_start(uint32_t duration_ms) {
+		alarm_stop();
+		const alarm_id_t id = add_alarm_in_ms(duration_ms, alarm_cb, nullptr, true);
+		if(id > 0) {
+			alarm_id = id;
+		}
+		else {
+			LOGE("Can't add alarm");
+			note_output(0);
 		}
 	}
 
 	void init(void) {
 		LOGI("%s", __func__);
 
-		// TODO
+		gpio_set_function(PLAYER_GPIO, GPIO_FUNC_PWM);
+		pwm_slice = pwm_gpio_to_slice_num(PLAYER_GPIO);
+
+		pwm_config config = pwm_get_default_config();
+		pwm_init(pwm_slice, &config, false);
+		pwm_set_gpio_level(PLAYER_GPIO, 0);
+		pwm_set_enabled(pwm_slice, true);
 	}
 
 	void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
 		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
 
+		alarm_stop();																// From here on the IRQ won't touch the state
 		loop = loop_request;
-		// TODO
+
+		if(duration == 0) {
+			note_output(0);
+			return;
+		}
+
+		note_output(frequency);
+		alarm_start(duration);
 	}
 
 	void melody_play(const uint16_t * ptr, bool loop_request) {
+		alarm_stop();																// Stop IRQ before changing the shared state
+
 		if(ptr) {
 			loop				= loop_request;
 			melody_ptr			= ptr;
@@ -227,6 +323,8 @@ static const uint16_t * melody_ptr			= nullptr;
 	}
 
 	void melody_stop(void) {
+		alarm_stop();
+		note_output(0);
 		loop		= false;
 		pause		= false;
 		note_ptr	= nullptr;
