@@ -1,6 +1,7 @@
 #include "_config/_config.h"
 #if COMPONENT_PLAYER
 #include "player.h"
+#include "player_demo.h"
 #include "_config/player_melodies.h"
 #include "uCosmos/uCosmos.h"
 #if PLAYER_USE_DEMO_COMMANDS

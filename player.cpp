@@ -47,8 +47,8 @@ static const uint16_t * melody_ptr			= nullptr;
 					pause = true;
 				}
 				else {
-					ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 0));
-					ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL));
+					ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
+					ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
 					note_ptr = nullptr;
 					pause = false;
 
@@ -65,8 +65,8 @@ static const uint16_t * melody_ptr			= nullptr;
 		}
 
 		else {
-			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 0));
-			ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL));
+			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
+			ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
 		}
 	}
 
@@ -77,7 +77,7 @@ static const uint16_t * melody_ptr			= nullptr;
 		ledc_timer_config_t ledc_timer = {
 			.speed_mode				= LEDC_LOW_SPEED_MODE,
 			.duty_resolution		= LEDC_TIMER_14_BIT,
-			.timer_num				= SPEAKER_TIMER,
+			.timer_num				= PLAYER_TIMER,
 			.freq_hz				= 1000,
 			.clk_cfg				= LEDC_AUTO_CLK,
 			.deconfigure			= false,
@@ -86,11 +86,11 @@ static const uint16_t * melody_ptr			= nullptr;
 
 		// Prepare and then apply the LEDC PWM channel configuration
 		ledc_channel_config_t ledc_channel = {
-			.gpio_num				= SPEAKER_GPIO,
+			.gpio_num				= PLAYER_GPIO,
 			.speed_mode				= LEDC_LOW_SPEED_MODE,
-			.channel				= SPEAKER_CHANNEL,
+			.channel				= PLAYER_CHANNEL,
 			.intr_type				= LEDC_INTR_DISABLE,
-			.timer_sel				= SPEAKER_TIMER,
+			.timer_sel				= PLAYER_TIMER,
 			.duty					= 0,
 			.hpoint					= 0,
 			.sleep_mode				= LEDC_SLEEP_MODE_NO_ALIVE_NO_PD,
@@ -121,14 +121,14 @@ static const uint16_t * melody_ptr			= nullptr;
 		loop = loop_request;
 		
 		if(frequency) {
-			ESP_ERROR_CHECK(ledc_set_freq(LEDC_LOW_SPEED_MODE, SPEAKER_TIMER, frequency));
-			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 8192L * volume / 256));
+			ESP_ERROR_CHECK(ledc_set_freq(LEDC_LOW_SPEED_MODE, PLAYER_TIMER, frequency));
+			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 8192L * volume / 256));
 		}
 		else {
-			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 0));
+			ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
 		}
 
-		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL));
+		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
 		
 		if(esp_timer_is_active(timer_handle)) {
 			esp_timer_stop(timer_handle);
@@ -156,8 +156,8 @@ static const uint16_t * melody_ptr			= nullptr;
 		if(esp_timer_is_active(timer_handle)) {
 			esp_timer_stop(timer_handle);
 		}
-		ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL, 0));
-		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, SPEAKER_CHANNEL));
+		ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL, 0));
+		ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, PLAYER_CHANNEL));
 		loop		= false;
 		pause		= false;
 		note_ptr	= nullptr;

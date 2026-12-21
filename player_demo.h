@@ -1,6 +1,7 @@
-#if COMPONENT_PLAYER
 #ifndef PLAYER_DEMO_H_
 #define PLAYER_DEMO_H_
+
+#include "_config/player_config.h"
 
 namespace player {
 	void note_play_cmd(int argc, char * argv[]);
@@ -9,4 +10,3 @@ namespace player {
 }
 
 #endif /* PLAYER_DEMO_H_ */
-#endif
