@@ -3,6 +3,7 @@
 #define PLAYER_H_
 
 #include "uCosmos/uCosmos.h"
+#include "_config/player_melodies.h"
 
 namespace player {
 	void init(void);
