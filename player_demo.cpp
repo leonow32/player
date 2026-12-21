@@ -2,7 +2,7 @@
 #if COMPONENT_PLAYER
 #include "player.h"
 #include "player_demo.h"
-#include "_config/player_melodies.h"
+// #include "_config/player_melodies.h"
 #include "uCosmos/uCosmos.h"
 #if PLAYER_USE_DEMO_COMMANDS
 
@@ -21,7 +21,7 @@ void note_play_cmd(int argc, char * argv[]) {
 }
 
 void melody_play_cmd(int argc, char * argv[]) {
-	CMD_HELP("id:dec loop:dec");
+	CMD_HELP("id:dec loop:dec(0/1)");
 
 	uint8_t id;
 	if(parse_dec(argv[1], &id)) return;
