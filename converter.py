@@ -2,7 +2,6 @@ import os
 
 input_dir  = "source"
 output_dir = "../_config/"
-melody = ""
 
 duration_dict = {
     "64.": 48,
@@ -61,22 +60,11 @@ frequency_dict = {
     "-":   0,
 }
 
-def convert(source_file, cpp_file, h_file):
-    print(f"Processing: {source_file}")
-    print(f"cpp_file:   {cpp_file}")
-    print(f"h_file:     {h_file}")
-
-    with open(f"{input_dir}/{source_file}", "r", encoding="utf-8") as source:
-        data = source.read()
-        notes = data.split(" ")
-        print(notes)
-
-
 if __name__ == "__main__":
     if not os.path.exists(output_dir):
         os.makedirs(output_dir)
 
-    with open(f"{output_dir}/result.cpp", "w", encoding="utf-8") as cpp_file:
+    with open(f"{output_dir}/player_melodies.cpp", "w", encoding="utf-8") as cpp_file:
         cpp_file.write('#include "player_melodies.h"\n')
         cpp_file.write("\n")
         cpp_file.write("namespace player {\n")
@@ -85,7 +73,7 @@ if __name__ == "__main__":
         cpp_file.write("    // Second number - note frequency in Hz\n")
         cpp_file.write("    \n")
 
-        with open(f"{output_dir}/result.h", "w", encoding="utf-8") as h_file:
+        with open(f"{output_dir}/player_melodies.h", "w", encoding="utf-8") as h_file:
             h_file.write("#ifndef PLAYER_MELODIES_H_\n")
             h_file.write("#define PLAYER_MELODIES_H_\n")
             h_file.write("\n")
@@ -93,12 +81,38 @@ if __name__ == "__main__":
             h_file.write("\n")
             h_file.write("namespace player {\n")
             
-    
-            source_files = os.listdir(input_dir)
+            source_files = sorted(os.listdir(input_dir))
             
             for source_file in source_files:
-                if ".txt" in source_file:
-                    convert(source_file, cpp_file, h_file)
+                if source_file.endswith(".txt"):
+                    print(f"Processing: {source_file}")
+                    h_file.write(f"    extern const uint16_t melody_{source_file.replace('.txt', '')}[];\n")
+                    cpp_file.write(f"    const uint16_t melody_{source_file.replace('.txt', '')}[] = {{\n")
+
+                    with open(f"{input_dir}/{source_file}", "r", encoding="utf-8") as source:
+                        data = source.read()
+                        notes = data.split(" ")
+
+                        for note in notes:
+                            freq = None
+                            dura = None
+                            
+                            for frequency in frequency_dict:
+                                if frequency in note:
+                                    note_without_frequency = note.replace(frequency, "")
+                                    freq = frequency_dict[frequency]
+                                    break
+                            
+                            for duration in duration_dict:
+                                if duration in note_without_frequency:
+                                    dura = duration_dict[duration]
+                                    break
+                                    
+                            cpp_file.write(f"        {dura:4},    {freq:4},    // {note}\n")
+
+                    cpp_file.write("           0,       0,    // end\n")
+                    cpp_file.write("    };\n")
+                    cpp_file.write("\n")
 
             h_file.write("}\n")
             h_file.write("\n")
@@ -108,32 +122,5 @@ if __name__ == "__main__":
         cpp_file.write("}\n")
         cpp_file.write("\n")
 
-"""
-melody = melody.strip()
-notes = melody.split(" ")
-
-print("const uint16_t melody_[] = {")
-
-# Parse note and find its frequency and half period values
-for note in notes:
-    
-    freq = None
-    dura = None
-    
-    for frequency in frequency_dict:
-        if frequency in note:
-            note_without_frequency = note.replace(frequency, "")
-            freq = frequency_dict[frequency]
-            break
-    
-    for duration in duration_dict:
-        if duration in note_without_frequency:
-            dura = duration_dict[duration]
-            break
-            
-    print(f"\t{dura},\t{freq},\t// {note}")
-
-print("\t0,\t0,\t// end")
-print("};")
-
-"""
+print("Conversion completed successfully.")
+print(f"Generated files: {output_dir}player_melodies.cpp and {output_dir}player_melodies.h")

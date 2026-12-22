@@ -32,14 +32,14 @@ void melody_play_cmd(int argc, char * argv[]) {
 	}
 	
 	switch(id) {
-		case 0:		melody_play(melody_test, loop);				break;
-		case 1:		melody_play(axel_f, loop);					break;
-		case 2:		melody_play(imperial_match, loop);			break;
-		case 3:		melody_play(star_wars, loop);				break;
-		case 4:		melody_play(harry_potter, loop);			break;
-		case 5:		melody_play(pink_panther, loop);			break;
-		case 6:		melody_play(final_countdown, loop);			break;
-		case 7:		melody_play(phantom_of_the_opera, loop);	break;
+		case 0:		melody_play(melody_test, loop);						break;
+		case 1:		melody_play(melody_axel_f, loop);					break;
+		case 2:		melody_play(melody_imperial_match, loop);			break;
+		case 3:		melody_play(melody_star_wars, loop);				break;
+		case 4:		melody_play(melody_harry_potter, loop);				break;
+		case 5:		melody_play(melody_pink_panther, loop);				break;
+		case 6:		melody_play(melody_final_countdown, loop);			break;
+		case 7:		melody_play(melody_phantom_of_the_opera, loop);		break;
 	}
 }
 
