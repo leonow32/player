@@ -1,7 +1,7 @@
 #ifndef PLAYER_MELODIES_H_
 #define PLAYER_MELODIES_H_
 
-#include <inttypes.h>
+#include <stdint.h>
 
 namespace player {
     extern const uint16_t melody_axel_f[];

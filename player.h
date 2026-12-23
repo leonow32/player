@@ -2,11 +2,12 @@
 #ifndef PLAYER_H_
 #define PLAYER_H_
 
+#include <stdint.h>
 #include "_config/player_config.h"
 #include "_config/player_melodies.h"
 #include "uCosmos/uCosmos.h"
 
-#if PLAYER_CONFIG_VERSION < 261217
+#if PLAYER_CONFIG_VERSION < 261223
 	#error "The version of the configuration file stored in the repository is not supported. Please copy `player/template/player_config.h` to your `_config` folder."
 #endif
 

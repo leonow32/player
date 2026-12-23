@@ -77,7 +77,7 @@ if __name__ == "__main__":
             h_file.write("#ifndef PLAYER_MELODIES_H_\n")
             h_file.write("#define PLAYER_MELODIES_H_\n")
             h_file.write("\n")
-            h_file.write("#include <inttypes.h>\n")
+            h_file.write("#include <stdint.h>\n")
             h_file.write("\n")
             h_file.write("namespace player {\n")
             

@@ -30,14 +30,14 @@
 
 namespace player {
 	
-static bool loop							= false;
-static bool pause							= false;
-static uint8_t volume						= PLAYER_DEFAULT_VOLUME;
-static const uint16_t * note_ptr			= nullptr;
-static const uint16_t * melody_ptr			= nullptr;
+static bool loop					= false;
+static bool pause					= false;
+static uint8_t volume				= PLAYER_DEFAULT_VOLUME;
+static const uint16_t * note_ptr	= nullptr;
+static const uint16_t * melody_ptr	= nullptr;
 
 #if ESP_PLATFORM
-	static esp_timer_handle_t 	timer_handle	= nullptr;
+	static esp_timer_handle_t timer_handle = nullptr;
 
 	static void timer_cb(void * arg) {
 		if(note_ptr) {
