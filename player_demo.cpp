@@ -2,7 +2,6 @@
 #if COMPONENT_PLAYER
 #include "player.h"
 #include "player_demo.h"
-// #include "_config/player_melodies.h"
 #include "uCosmos/uCosmos.h"
 #if PLAYER_USE_DEMO_COMMANDS
 
@@ -18,6 +17,7 @@ void note_play_cmd(int argc, char * argv[]) {
 	if(parse_dec(argv[2], &frequency)) return;
 
 	note_play(duration, frequency);
+	print_ok();
 }
 
 void melody_play_cmd(int argc, char * argv[]) {
@@ -40,7 +40,10 @@ void melody_play_cmd(int argc, char * argv[]) {
 		case 5:		melody_play(melody_pink_panther, loop);				break;
 		case 6:		melody_play(melody_final_countdown, loop);			break;
 		case 7:		melody_play(melody_phantom_of_the_opera, loop);		break;
+		default:	printf("Error\n"); 									return;
 	}
+
+	print_ok();
 }
 
 void volume_set_cmd(int argc, char * argv[]) {
@@ -49,6 +52,7 @@ void volume_set_cmd(int argc, char * argv[]) {
 	uint8_t volume;
 	if(parse_dec(argv[1], &volume)) return;
 	volume_set(volume);
+	print_ok();
 }
 
 }

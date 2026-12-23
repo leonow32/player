@@ -6,6 +6,10 @@
 #include "_config/player_melodies.h"
 #include "uCosmos/uCosmos.h"
 
+#if PLAYER_CONFIG_VERSION < 261217
+	#error "The version of the configuration file stored in the repository is not supported. Please copy `player/template/player_config.h` to your `_config` folder."
+#endif
+
 namespace player {
 	void init(void);
 	void note_play(uint16_t duration, uint16_t frequency, bool loop_request = false);

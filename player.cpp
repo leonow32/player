@@ -74,7 +74,7 @@ static const uint16_t * melody_ptr			= nullptr;
 	}
 
 	void init(void) {
-		LOGI("init");
+		LOGI("%s", __func__);
 		
 		// Prepare and then apply the LEDC PWM timer configuration
 		ledc_timer_config_t ledc_timer = {
@@ -291,8 +291,6 @@ static const uint16_t * melody_ptr			= nullptr;
 	}
 
 	void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
-		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
-
 		alarm_stop();																// From here on the IRQ won't touch the state
 		loop = loop_request;
 
@@ -336,8 +334,6 @@ static const uint16_t * melody_ptr			= nullptr;
 	}
 #elif WIN32 || WIN64
 	static void note_finished_cb(void) {
-		LOGI("%s", __func__);
-
 		if(note_ptr) {
 			if(pause == false) {
 				uint16_t duration  = *note_ptr++;
@@ -374,8 +370,6 @@ static const uint16_t * melody_ptr			= nullptr;
 	}
 
 	void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
-		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
-
 		loop = loop_request;
 		const uint8_t note_volume = volume;
 
@@ -484,8 +478,6 @@ static const uint16_t * melody_ptr			= nullptr;
 	}
 
 	static void note_finished_cb(void) {
-		LOGI("%s", __func__);
-
 		if(note_ptr) {
 			if(pause == false) {
 				uint16_t duration  = *note_ptr++;
@@ -526,9 +518,7 @@ static const uint16_t * melody_ptr			= nullptr;
 	}
 
 	void note_play(uint16_t duration, uint16_t frequency, bool loop_request) {
-		LOGI("%s(duration=%" PRIu16 ", frequency=%" PRIu16 ")", __func__, duration, frequency);
 		loop = loop_request;
-
 		const uint8_t note_volume = volume;
 
 		std::thread([duration, frequency, note_volume]() {
